@@ -149,6 +149,29 @@ function lineMapSVG(counts) {
   </svg>`;
 }
 
+// The opening show: the 3D train (Three.js, loaded on demand); the SVG train if WebGL is missing or fails.
+function startIntro(hero) {
+  const done = () => $('#skip')?.classList.add('gone');
+  let ctl = null, stopped = false, skipped = false;
+  const fallback = err => {
+    if (err) console.warn('3D intro unavailable, using the SVG one:', err);
+    if (stopped) return;
+    hero.classList.remove('gl');
+    ctl = playIntro(hero, { onReveal: done });
+    if (skipped) ctl.skip();
+  };
+  const slow = setTimeout(() => hero.classList.add('is-in'), 4500); // never hide the headline for long
+  hero.classList.add('gl');
+  import('./intro3d.js')
+    .then(m => (stopped ? null : m.play3D(hero, { onReveal: done })))
+    .then(c => { if (stopped) return c?.stop(); ctl = c; if (skipped) c.skip(); })
+    .catch(fallback);
+  return {
+    skip() { skipped = true; ctl?.skip(); },
+    stop() { stopped = true; clearTimeout(slow); ctl?.stop(); },
+  };
+}
+
 // ---------- HOME: the showcase ----------
 let tick, introCtl;
 async function home() {
@@ -223,7 +246,7 @@ async function home() {
   // intro show
   introCtl?.stop();
   const hero = $('#hero');
-  introCtl = playIntro(hero, { onReveal: () => $('#skip')?.classList.add('gone') });
+  introCtl = startIntro(hero);
   $('#skip').onclick = () => introCtl.skip();
 
   const fromSel = $('#from'), toSel = $('#to');

@@ -48,6 +48,13 @@ h1, h2, h3 { font-family: var(--f-display); font-weight: 600; letter-spacing: -.
 /* ---------- hero / intro show ---------- */
 .hero { position: relative; height: 100svh; min-height: 640px; overflow: hidden; background: #fff; }
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero.gl { background: linear-gradient(#e3eaf0, #f6f3ee 62%, #ece6dc); }
+.hero.gl .scene { display: none; }
+.scene3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.2s ease; }
+.scene3d.ready { opacity: 1; }
+.hero.gl::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(to left, rgba(248,246,242,.78), rgba(248,246,242,.35) 34%, rgba(248,246,242,0) 58%); }
+@media (max-aspect-ratio: 5/4) { .hero.gl::after { background: linear-gradient(rgba(248,246,242,.85), rgba(248,246,242,.4) 40%, rgba(248,246,242,0) 60%); } }
 .city rect { fill: #e7e9ec; }
 .poles { fill: #c9cdd3; stroke: #c9cdd3; stroke-width: 2; }
 .wire { stroke: #c9cdd3; stroke-width: 1.5; fill: none; }

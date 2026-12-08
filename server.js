@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import db from './db.js';
@@ -22,6 +23,7 @@ app.use((_req, res, next) => {
   next();
 });
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
+app.use(compression());
 app.use(express.json({ limit: '20kb' }));
 app.use(express.static(fileURLToPath(new URL('./public', import.meta.url))));
 
