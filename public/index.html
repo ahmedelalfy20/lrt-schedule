@@ -4,25 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>مواعيد LRT — حدائق العاصمة · بدر · مدينة المعرفة</title>
-  <meta name="theme-color" content="#000838">
+  <meta name="theme-color" content="#f2f2f1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <a href="#/" class="brand"><span class="brand-dot"></span>مواعيد <b>LRT</b></a>
-    <nav id="nav"></nav>
-  </header>
-  <main id="view"></main>
-  <footer class="footer blueprint">
-    <a class="credit" href="https://reca-tech.com" target="_blank" rel="noopener">
-      <span class="eyebrow">Developed by</span>
-      <img src="/assets/reca-tech-logo-white.png" alt="RECA TECH" width="121" height="26">
-    </a>
-    <a class="site" href="https://reca-tech.com" target="_blank" rel="noopener">reca-tech.com ↗</a>
-  </footer>
+  <div class="app">
+    <aside class="side">
+      <div class="brand">
+        <a href="#/" class="brand-row"><span class="wordmark">LRT</span><small>مواعيد</small></a>
+        <a class="brand-by" href="https://reca-tech.com" target="_blank" rel="noopener">Developed By <b>RECA TECH</b></a>
+      </div>
+      <nav id="nav"></nav>
+      <div class="side-foot" id="me"></div>
+    </aside>
+    <main id="view"></main>
+  </div>
   <div id="toast" role="status"></div>
   <script src="/app.js" type="module"></script>
 </body>

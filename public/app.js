@@ -47,17 +47,34 @@ async function refreshMe() {
   state.pending = isAdmin() ? (await api('/admin/requests?status=pending')).length : 0;
 }
 
+// Line icons (stroke = currentColor), Places-style menu.
+const ICON = {
+  board: '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  bus: '<rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 10h16M8 21v-4M16 21v-4M8 14h.01M16 14h.01"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/>',
+  login: '<path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
+  out: '<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>',
+};
+const icon = n => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
+
 function renderNav() {
   const r = location.hash || '#/';
-  const link = (href, text) => `<a href="${href}" class="${r === href ? 'active' : ''}">${text}</a>`;
+  const link = (href, ic, text, extra = '') =>
+    `<a href="${href}" ${r === href || (href === '#/' && !routes[r]) ? 'aria-current="page"' : ''}>${icon(ic)}<span>${text}</span>${extra}</a>`;
   $('#nav').innerHTML = [
-    link('#/', 'المواعيد'),
-    state.user && link('#/submit', isAdmin() ? 'إضافة معاد' : 'سجّل معاد'),
-    state.user && !isAdmin() && link('#/mine', 'طلباتي'),
-    canShuttle() && link('#/shuttle', 'الشاتل'),
-    isAdmin() && link('#/admin', `الإدارة${state.pending ? `<span class="badge">${state.pending}</span>` : ''}`),
-    state.user ? `<button id="logout" title="${esc(state.user.username)}">خروج</button>` : link('#/login', 'دخول'),
+    link('#/', 'board', 'المواعيد'),
+    state.user && link('#/submit', 'plus', isAdmin() ? 'إضافة معاد' : 'سجّل معاد'),
+    state.user && !isAdmin() && link('#/mine', 'list', 'طلباتي'),
+    canShuttle() && link('#/shuttle', 'bus', 'شاتل الجامعة'),
+    isAdmin() && `<div class="nav-sec">الإدارة</div>` + link('#/admin', 'shield', 'لوحة الإدارة', state.pending ? `<b class="cnt">${state.pending}</b>` : ''),
+    !state.user && link('#/login', 'login', 'تسجيل الدخول'),
   ].filter(Boolean).join('');
+  $('#me').innerHTML = state.user ? `<div class="me-card">
+      <span class="av">${esc(state.user.name.trim()[0] || '؟')}</span>
+      <div class="who"><b>${esc(state.user.name)}</b><small>${isAdmin() ? 'Super Admin' : '@' + esc(state.user.username)}</small></div>
+      <button class="icon-btn" id="logout" title="خروج" aria-label="خروج">${icon('out')}</button></div>` : '';
   $('#logout')?.addEventListener('click', async () => {
     await api('/auth/logout', { body: {} });
     await refreshMe(); location.hash = '#/'; route();
@@ -66,7 +83,6 @@ function renderNav() {
 
 // Station sort number tells the line (see db.js).
 const LINES = [['الخط الرئيسي (عدلي منصور ← بدر)', 0, 100], ['فرع العاشر من رمضان', 100, 200], ['فرع العاصمة الإدارية', 200, Infinity]];
-const lineOf = s => LINES.find(([, lo, hi]) => s.sort >= lo && s.sort < hi);
 // counts: optional {stationId: number of times}; stations with 0 get a "no times yet" label.
 const stationOptions = (selected, except, counts) => LINES.map(([label, lo, hi]) => {
   const opts = state.stations.filter(s => s.id !== except && s.sort >= lo && s.sort < hi)
@@ -111,7 +127,7 @@ async function home() {
       <button class="swap" id="swap" title="اعكس الاتجاه">⇄</button>
       <div><label>رايح ناحية</label><select id="to"></select></div>
     </div>
-    <div class="board blueprint">
+    <div class="board">
       <div class="board-head"><span id="routeTitle"></span><span class="clock" id="clock"></span></div>
       <div id="next"></div>
       <ul class="times" id="times"></ul>
