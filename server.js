@@ -167,13 +167,24 @@ app.delete('/api/trips/:id', admin, (req, res) => {
 });
 
 // ---------- requests (users suggest, admin reviews) ----------
-app.post('/api/requests', auth, (req, res) => {
+// Anyone can send a time they're sure of: signed-in users, or guests with a name. Guests are limited per IP.
+const guestSends = new Map(); // ip -> [count, firstTs]
+app.post('/api/requests', (req, res) => {
   const t = validTrip(req.body, res); if (!t) return;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(req.body.ride_date || '') ? req.body.ride_date : '';
-  const pending = db.prepare(`SELECT COUNT(*) c FROM requests WHERE user_id = ? AND status = 'pending'`).get(req.user.id).c;
-  if (pending >= 30) return fail(res, 429, 'عندك طلبات كتير مستنية مراجعة');
-  db.prepare('INSERT INTO requests (user_id, station_id, toward_id, arrive, depart, ride_date, note) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(req.user.id, t.station, t.toward, t.arrive, t.depart, date, t.note);
+  let guest = '';
+  if (req.user) {
+    const pending = db.prepare(`SELECT COUNT(*) c FROM requests WHERE user_id = ? AND status = 'pending'`).get(req.user.id).c;
+    if (pending >= 30) return fail(res, 429, 'عندك طلبات كتير مستنية مراجعة');
+  } else {
+    guest = String(req.body.guest_name || '').trim().slice(0, 60);
+    if (guest.length < 2) return fail(res, 400, 'اكتب اسمك عشان نعرف مين بعت المعاد');
+    const now = Date.now(), g = guestSends.get(req.ip);
+    if (!g || now - g[1] > 36e5) guestSends.set(req.ip, [1, now]);
+    else if (++g[0] > 8) return fail(res, 429, 'بعت مواعيد كتير، جرب تاني بعد ساعة');
+  }
+  db.prepare('INSERT INTO requests (user_id, guest_name, station_id, toward_id, arrive, depart, ride_date, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(req.user?.id ?? null, guest, t.station, t.toward, t.arrive, t.depart, date, t.note);
   res.json({ ok: true });
 });
 
@@ -183,8 +194,8 @@ app.get('/api/requests/mine', auth, (req, res) => {
 
 app.get('/api/admin/requests', admin, (req, res) => {
   const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
-  res.json(db.prepare(`SELECT r.*, u.name user_name, u.username
-                       FROM requests r JOIN users u ON u.id = r.user_id
+  res.json(db.prepare(`SELECT r.*, COALESCE(u.name, r.guest_name) user_name, u.username
+                       FROM requests r LEFT JOIN users u ON u.id = r.user_id
                        WHERE r.status = ? ORDER BY r.id DESC LIMIT 200`).all(status));
 });
 

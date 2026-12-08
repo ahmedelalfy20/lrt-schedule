@@ -93,4 +93,34 @@ if (db.prepare('SELECT COUNT(*) c FROM shuttle').get().c === 0) {
   ['11:00', '12:00', '13:00', '14:00', '15:00', '16:00'].forEach(t => ins.run('from_uni', t));
 }
 
+// Migration 3: guests can send times without an account (user_id becomes optional, guest_name added).
+if (db.prepare('PRAGMA user_version').get().user_version < 3) {
+  db.exec(`
+    PRAGMA foreign_keys = OFF;
+    BEGIN;
+    CREATE TABLE requests_new (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      guest_name TEXT NOT NULL DEFAULT '',
+      station_id INTEGER NOT NULL REFERENCES stations(id) ON DELETE CASCADE,
+      toward_id INTEGER NOT NULL REFERENCES stations(id) ON DELETE CASCADE,
+      arrive TEXT NOT NULL,
+      depart TEXT NOT NULL,
+      ride_date TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+      admin_note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      reviewed_at TEXT
+    );
+    INSERT INTO requests_new (id, user_id, station_id, toward_id, arrive, depart, ride_date, note, status, admin_note, created_at, reviewed_at)
+      SELECT id, user_id, station_id, toward_id, arrive, depart, ride_date, note, status, admin_note, created_at, reviewed_at FROM requests;
+    DROP TABLE requests;
+    ALTER TABLE requests_new RENAME TO requests;
+    PRAGMA user_version = 3;
+    COMMIT;
+    PRAGMA foreign_keys = ON;
+  `);
+}
+
 export default db;

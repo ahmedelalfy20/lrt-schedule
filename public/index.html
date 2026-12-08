@@ -3,25 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>مواعيد LRT — حدائق العاصمة · بدر · مدينة المعرفة</title>
-  <meta name="theme-color" content="#4a0c1f">
+  <title>مواعيد LRT — قطار العاصمة</title>
+  <meta name="description" content="مواعيد القطار الكهربائي الخفيف LRT: اعرف قطارك الجاي امتى من عدلي منصور لبدر والعاصمة الإدارية والعاشر من رمضان.">
+  <meta name="theme-color" content="#ffffff">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <div class="app">
-    <aside class="side">
-      <div class="brand">
-        <a href="#/" class="brand-row"><span class="wordmark">LRT</span><small>مواعيد</small></a>
-        <a class="brand-by" href="https://reca-tech.com" target="_blank" rel="noopener">Developed By <b>RECA TECH</b></a>
-      </div>
-      <nav id="nav"></nav>
-      <div class="side-foot" id="me"></div>
-    </aside>
-    <main id="view"></main>
-  </div>
+  <header class="hdr" id="hdr">
+    <a href="#/" class="brand" data-go="hero"><span class="mark" aria-hidden="true"><i></i></span><span class="brand-t"><b>مواعيد LRT</b><small>قطار العاصمة</small></span></a>
+    <nav id="nav"></nav>
+  </header>
+  <main id="view"></main>
+  <footer class="foot">
+    <div class="livery" aria-hidden="true"><i></i><i></i></div>
+    <div class="foot-in">
+      <a class="by" href="https://reca-tech.com" target="_blank" rel="noopener">Developed By <b>RECA TECH</b></a>
+      <p class="note">المواعيد من الإعلانات الرسمية ومن الركاب، وممكن تتغير حسب ظروف التشغيل.</p>
+      <a href="#/login" class="admin-in">دخول</a>
+    </div>
+  </footer>
   <div id="toast" role="status"></div>
   <script src="/app.js" type="module"></script>
 </body>

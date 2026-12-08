@@ -1,3 +1,4 @@
+import { introScene, playIntro } from './intro.js';
 // ---------- tiny helpers ----------
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view');
@@ -47,39 +48,38 @@ async function refreshMe() {
   state.pending = isAdmin() ? (await api('/admin/requests?status=pending')).length : 0;
 }
 
-// Line icons (stroke = currentColor), Places-style menu.
-const ICON = {
-  board: '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
-  bus: '<rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 10h16M8 21v-4M16 21v-4M8 14h.01M16 14h.01"/>',
-  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/>',
-  login: '<path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
-  out: '<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>',
-};
-const icon = n => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
+// ---------- header nav ----------
+const isHome = () => !routes[location.hash] || location.hash === '#/' || location.hash === '';
+let pendingScroll = null;
+function goTo(id) {
+  if (isHome() && document.getElementById(id)) document.getElementById(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  else { pendingScroll = id; location.hash = '#/'; }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]');
+  if (b) { e.preventDefault(); goTo(b.dataset.go); }
+});
 
 function renderNav() {
   const r = location.hash || '#/';
-  const link = (href, ic, text, extra = '') =>
-    `<a href="${href}" ${r === href || (href === '#/' && !routes[r]) ? 'aria-current="page"' : ''}>${icon(ic)}<span>${text}</span>${extra}</a>`;
+  const cur = h => (r === h ? 'aria-current="page"' : '');
   $('#nav').innerHTML = [
-    link('#/', 'board', 'المواعيد'),
-    state.user && link('#/submit', 'plus', isAdmin() ? 'إضافة معاد' : 'سجّل معاد'),
-    state.user && !isAdmin() && link('#/mine', 'list', 'طلباتي'),
-    canShuttle() && link('#/shuttle', 'bus', 'شاتل الجامعة'),
-    isAdmin() && `<div class="nav-sec">الإدارة</div>` + link('#/admin', 'shield', 'لوحة الإدارة', state.pending ? `<b class="cnt">${state.pending}</b>` : ''),
-    !state.user && link('#/login', 'login', 'تسجيل الدخول'),
+    `<a href="#/" data-go="board-sec">القطار الجاي</a>`,
+    `<a href="#/" data-go="map-sec">الخريطة</a>`,
+    `<a href="#/" data-go="send-sec">ابعت معاد</a>`,
+    canShuttle() && `<a href="#/shuttle" ${cur('#/shuttle')}>شاتل الجامعة</a>`,
+    state.user && !isAdmin() && `<a href="#/mine" ${cur('#/mine')}>طلباتي</a>`,
+    isAdmin() && `<a href="#/admin" class="admin-link" ${cur('#/admin')}>الإدارة${state.pending ? `<b class="cnt">${state.pending}</b>` : ''}</a>`,
+    state.user ? `<button id="logout" class="nav-out" title="${esc(state.user.name)}">خروج</button>` : '',
   ].filter(Boolean).join('');
-  $('#me').innerHTML = state.user ? `<div class="me-card">
-      <span class="av">${esc(state.user.name.trim()[0] || '؟')}</span>
-      <div class="who"><b>${esc(state.user.name)}</b><small>${isAdmin() ? 'Super Admin' : '@' + esc(state.user.username)}</small></div>
-      <button class="icon-btn" id="logout" title="خروج" aria-label="خروج">${icon('out')}</button></div>` : '';
+  $('.admin-in').hidden = !!state.user;
   $('#logout')?.addEventListener('click', async () => {
     await api('/auth/logout', { body: {} });
     await refreshMe(); location.hash = '#/'; route();
   });
 }
+// Solid header once the page scrolls (over the hero it is transparent).
+addEventListener('scroll', () => $('#hdr').classList.toggle('solid', scrollY > 40 || !isHome()), { passive: true });
 
 // Station sort number tells the line (see db.js).
 const LINES = [['الخط الرئيسي (عدلي منصور ← بدر)', 0, 100], ['فرع العاشر من رمضان', 100, 200], ['فرع العاصمة الإدارية', 200, Infinity]];
@@ -109,8 +109,41 @@ const ROUTE_INFO = {
   },
 };
 
-// ---------- HOME: departure board ----------
-let tick;
+// ---------- interactive line map (geometry follows the Capital Train map) ----------
+const STN_POS = {
+  'عدلي منصور': [70, 250, 'b'], 'العبور': [175, 250, 'b'], 'المستقبل': [280, 250, 'b'], 'الشروق': [385, 250, 'b'],
+  'هليوبوليس الجديدة': [495, 250, 'b'], 'بدر': [610, 250, 'b'],
+  'المنطقة الصناعية': [610, 185, 'l'], 'مدينة المعرفة': [610, 125, 'l'], 'غرب العاشر': [610, 65, 'l'],
+  'العاشر من رمضان': [720, 30, 't'], 'مركز المدينة': [830, 30, 't'],
+  'الروبيكي': [700, 250, 'b'], 'حدائق العاصمة': [780, 320, 'r'], 'مطار العاصمة': [760, 385, 'r'],
+  'مدينة الفنون والثقافة': [740, 450, 'r'], 'كاتدرائية الميلاد': [740, 510, 'r'], 'القيادة الإستراتيجية': [740, 570, 'r'],
+  'المدينة الرياضية الدولية': [740, 630, 'r'], 'العاصمة المركزية': [740, 690, 'r'],
+};
+const PATHS = {
+  main: 'M70 250 H610',
+  north: 'M610 250 V30 H830',
+  south: 'M610 250 H780 V350 L740 420 V690',
+};
+function lineMapSVG(counts) {
+  const label = (x, y, side, name) => {
+    const o = { b: [x, y + 32, 'middle'], t: [x, y - 20, 'middle'], l: [x - 18, y + 5, 'end'], r: [x + 18, y + 5, 'start'] }[side];
+    return `<text x="${o[0]}" y="${o[1]}" text-anchor="${o[2]}">${esc(name)}</text>`;
+  };
+  const known = state.stations.filter(s => STN_POS[s.name]);
+  const trains = [['main', 18, 0], ['main', 18, -9], ['north', 14, -3], ['south', 20, -6], ['south', 20, -15]]
+    .map(([p, d, b]) => `<g class="m-train"><rect x="-15" y="-6" width="30" height="12" rx="6"/><rect x="-11" y="-3" width="22" height="3" rx="1.5" class="m-win"/>
+      <animateMotion dur="${d}s" begin="${b}s" repeatCount="indefinite" rotate="auto" keyPoints="0;1;0" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1" path="${PATHS[p]}"/></g>`).join('');
+  return `<svg class="linemap" viewBox="0 0 960 730" direction="ltr" role="img" aria-label="خريطة خطوط LRT">
+    ${Object.values(PATHS).map(d => `<path d="${d}" class="m-line-bg"/><path d="${d}" class="m-line"/>`).join('')}
+    ${trains}
+    ${known.map(s => { const [x, y, side] = STN_POS[s.name]; const big = s.name === 'عدلي منصور' || s.name === 'بدر';
+      return `<g class="stn ${counts[s.id] ? 'has' : ''} ${big ? 'big' : ''}" data-id="${s.id}" tabindex="0" role="button" aria-label="${esc(s.name)}">
+        <rect x="${x - (big ? 11 : 8)}" y="${y - (big ? 11 : 8)}" width="${big ? 22 : 16}" height="${big ? 22 : 16}" rx="3"/>${label(x, y, side, s.name)}</g>`; }).join('')}
+  </svg>`;
+}
+
+// ---------- HOME: the showcase ----------
+let tick, introCtl;
 async function home() {
   const trips = await api('/trips');
   const saved = JSON.parse(localStorage.getItem('route') || '{}');
@@ -118,69 +151,107 @@ async function home() {
   let to = state.stations.some(s => s.id === saved.to && s.id !== from) ? saved.to : state.stations.find(s => s.id !== from)?.id;
   let shuttle = null;
   if (canShuttle()) shuttle = await api('/shuttle').catch(() => null);
-
-  view.innerHTML = `
-    <h1>القطار الجاي امتى؟</h1>
-    <p class="sub">اختار محطتك والاتجاه، وهنقولك أقرب قطار ومعاد تحركه.</p>
-    <div class="panel picker">
-      <div><label>أنا في محطة</label><select id="from"></select></div>
-      <button class="swap" id="swap" title="اعكس الاتجاه">⇄</button>
-      <div><label>رايح ناحية</label><select id="to"></select></div>
-    </div>
-    <div class="board">
-      <div class="board-head"><span id="routeTitle"></span><span class="clock" id="clock"></span></div>
-      <div id="next"></div>
-      <ul class="times" id="times"></ul>
-    </div>
-    <div id="routeInfo"></div>
-    <div id="shuttleBox"></div>
-    <div class="panel"><h2>كل المحطات</h2><div id="allStations"></div></div>
-    ${state.user ? '' : `<div class="panel"><b>بتركب LRT كل يوم؟</b> <span class="note">اعمل حساب وابعت المواعيد اللي بتشوفها، ولما تتراجع هتظهر للكل.</span>
-      <div style="margin-top:10px"><a class="btn primary" href="#/register" style="display:inline-flex;align-items:center;text-decoration:none">اعمل حساب</a></div></div>`}`;
-
-  const fromSel = $('#from'), toSel = $('#to');
   const counts = {}, pairCounts = {};
   trips.forEach(t => { counts[t.station_id] = (counts[t.station_id] || 0) + 1; pairCounts[`${t.station_id}-${t.toward_id}`] = (pairCounts[`${t.station_id}-${t.toward_id}`] || 0) + 1; });
-  const toCounts = Object.fromEntries(state.stations.map(s => [s.id, pairCounts[`${from}-${s.id}`] || 0]));
-  $('#allStations').innerHTML = LINES.map(([label, lo, hi]) => {
-    const list = state.stations.filter(s => s.sort >= lo && s.sort < hi);
-    return list.length ? `<div class="line-group"><div class="note">${label}</div><div class="stations">${list.map(s =>
-      `<button class="st ${counts[s.id] ? '' : 'none'}" data-st="${s.id}"><b>${esc(s.name)}</b><span>${counts[s.id] ? `${counts[s.id]} معاد` : 'لسه مفيش أي مواعيد'}</span></button>`).join('')}</div></div>` : '';
-  }).join('');
-  $('#allStations').querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
-    from = +b.dataset.st; if (to === from) to = state.stations.find(s => s.id !== from)?.id;
-    draw(); scrollToNext(); window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
+  const withTimes = state.stations.filter(s => counts[s.id]).length;
+
+  view.innerHTML = `
+    <section class="hero" id="hero">
+      ${introScene()}
+      <div class="hero-copy">
+        <span class="eyebrow"><i class="sq"></i>القطار الكهربائي الخفيف · LRT</span>
+        <h1>قطارك الجاي<br><em>امتى بالظبط؟</em></h1>
+        <p>مواعيد قطار العاصمة من عدلي منصور لبدر، وفرعي العاشر من رمضان والعاصمة الإدارية. اختار محطتك واعرف أقرب قطار.</p>
+        <div class="cta"><button class="btn primary lg" data-go="board-sec">اعرف القطار الجاي</button><button class="btn ghost lg" data-go="send-sec">عندي معاد متأكد منه</button></div>
+      </div>
+      <button class="skip" id="skip" type="button">تخطي</button>
+      <button class="cue" data-go="board-sec" aria-label="انزل للمواعيد"><span></span></button>
+    </section>
+    <div class="livery" aria-hidden="true"><i></i><i></i></div>
+
+    <section class="sec" id="board-sec"><div class="wrap">
+      <header class="sec-head"><span class="num">01</span><div><h2>القطار الجاي</h2><p>اختار المحطة اللي انت فيها والاتجاه.</p></div></header>
+      <div class="picker card">
+        <div><label for="from">أنا في محطة</label><select id="from"></select></div>
+        <button class="swap" id="swap" type="button" title="اعكس الاتجاه" aria-label="اعكس الاتجاه">⇄</button>
+        <div><label for="to">رايح ناحية</label><select id="to"></select></div>
+      </div>
+      <div class="board">
+        <div class="board-head"><span id="routeTitle"></span><span class="clock" id="clock"></span></div>
+        <div id="next"></div>
+        <ul class="times" id="times"></ul>
+      </div>
+      <div id="routeInfo"></div>
+      <div id="shuttleBox"></div>
+    </div></section>
+
+    <section class="sec alt" id="map-sec"><div class="wrap">
+      <header class="sec-head"><span class="num">02</span><div><h2>خريطة الخطوط</h2><p>دوس على أي محطة تشوف مواعيدها. المربعات الحمرا ليها مواعيد (${withTimes} من ${state.stations.length})، والبيضا لسه مفيهاش.</p></div></header>
+      <div class="map-grid">
+        <div class="card map-card">${lineMapSVG(counts)}</div>
+        <aside class="card stn-info" id="stnInfo"><span class="eyebrow">محطة</span><h3>اختار محطة من الخريطة</h3><p class="note">هنقولك عندها كام معاد، وتقدر تفتح مواعيدها على طول.</p></aside>
+      </div>
+    </div></section>
+
+    <section class="sec" id="send-sec"><div class="wrap narrow">
+      <header class="sec-head"><span class="num">03</span><div><h2>${isAdmin() ? 'إضافة معاد رسمي' : 'عندك معاد متأكد منه؟'}</h2>
+        <p>${isAdmin() ? 'المعاد هيتضاف على طول للجدول.' : 'ابعته وإحنا هنراجعه قبل ما يظهر للكل. سجّل القطار وصل المحطة امتى واتحرك امتى.'}</p></div></header>
+      <form class="card" id="sendForm">
+        ${state.user ? '' : '<div class="field"><label for="gname">اسمك</label><input id="gname" name="guest_name" required maxlength="60" autocomplete="name" placeholder="عشان نعرف مين بعت المعاد"></div>'}
+        <div class="grid2">
+          <div class="field"><label>المحطة اللي ركبت منها</label><select name="station_id">${stationOptions(from)}</select></div>
+          <div class="field"><label>الاتجاه (رايح ناحية)</label><select name="toward_id">${stationOptions(to)}</select></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>وصل المحطة الساعة</label><div class="row"><input type="time" name="arrive" required><button type="button" class="btn ghost now" data-now="arrive">دلوقتي</button></div></div>
+          <div class="field"><label>اتحرك الساعة</label><div class="row"><input type="time" name="depart" required><button type="button" class="btn ghost now" data-now="depart">دلوقتي</button></div></div>
+        </div>
+        ${isAdmin() ? '' : `<div class="field"><label>التاريخ</label><input type="date" name="ride_date" value="${today()}"></div>`}
+        <div class="field"><label>ملاحظة (اختياري)</label><input name="note" maxlength="200" placeholder="مثلاً: أيام الجمعة بس، أو اتأخر شوية"></div>
+        <div class="err" id="err"></div>
+        <button class="btn primary lg">${isAdmin() ? 'أضف للجدول' : 'ابعت المعاد للمراجعة'}</button>
+      </form>
+    </div></section>`;
+
+  // intro show
+  introCtl?.stop();
+  const hero = $('#hero');
+  introCtl = playIntro(hero, { onReveal: () => $('#skip')?.classList.add('gone') });
+  $('#skip').onclick = () => introCtl.skip();
+
+  const fromSel = $('#from'), toSel = $('#to');
+  const toCounts = {};
   function draw() {
     Object.assign(toCounts, Object.fromEntries(state.stations.map(s => [s.id, pairCounts[`${from}-${s.id}`] || 0])));
     fromSel.innerHTML = stationOptions(from, undefined, counts);
     toSel.innerHTML = stationOptions(to, from, toCounts);
     localStorage.setItem('route', JSON.stringify({ from, to }));
-    $('#routeTitle').textContent = `${stationName(from)} ← ناحية ${stationName(to)}`;
+    $('#routeTitle').innerHTML = `<i class="sq"></i>${esc(stationName(from))} <span class="arrow">←</span> ناحية ${esc(stationName(to))}`;
+    view.querySelectorAll('.stn').forEach(g => g.classList.toggle('sel', +g.dataset.id === from));
     const info = ROUTE_INFO[`${stationName(from)}|${stationName(to)}`];
-    $('#routeInfo').innerHTML = info ? `<div class="panel"><h2>⏱ ${info.title}</h2>
-      <table class="list">${info.headways.map(([when, every, desc]) => `<tr><td class="t">${when}</td><td><b style="color:var(--amber)">${every}</b></td><td class="note">${desc}</td></tr>`).join('')}</table>
-      <ul class="note" style="margin:12px 0 0;padding-inline-start:18px">${info.notes.map(n => `<li>${n}</li>`).join('')}</ul></div>` : '';
+    $('#routeInfo').innerHTML = info ? `<div class="card info"><h3>${info.title}</h3>
+      <div class="headways">${info.headways.map(([when, every, desc]) => `<div><b>${every}</b><span class="t">${when}</span><small>${desc}</small></div>`).join('')}</div>
+      <ul class="note">${info.notes.map(n => `<li>${n}</li>`).join('')}</ul></div>` : '';
     const list = trips.filter(t => t.station_id === from && t.toward_id === to).sort((a, b) => a.depart.localeCompare(b.depart));
     const now = mins(nowHM());
     const nextIdx = list.findIndex(t => mins(t.depart) >= now);
     $('#clock').textContent = fmt(nowHM());
 
     if (!list.length) {
-      $('#next').innerHTML = `<div class="empty">${counts[from] ? 'لسه مفيش مواعيد متسجلة للاتجاه ده من المحطة دي.' : `لسه مفيش أي مواعيد لمحطة ${esc(stationName(from))}.`}${state.user ? ' <a href="#/submit">سجّل أول معاد</a>' : ''}</div>`;
+      $('#next').innerHTML = `<div class="empty">${counts[from] ? 'لسه مفيش مواعيد متسجلة للاتجاه ده من المحطة دي.' : `لسه مفيش أي مواعيد لمحطة ${esc(stationName(from))}.`}
+        <button class="link" data-go="send-sec">عندك معاد؟ ابعته</button></div>`;
       $('#times').innerHTML = ''; return;
     }
     if (nextIdx === -1) {
       $('#next').innerHTML = `<div class="next"><div><div class="label">خلاص النهارده</div>
-        <div class="count">آخر قطار كان ${fmt(list.at(-1).depart)}</div>
-        <div class="meta">أول قطار بكرة ${fmt(list[0].depart)}</div></div></div>`;
+        <div class="big">${fmt(list[0].depart).replace(/ (ص|م)$/, ' <small>$1</small>')}</div><div class="meta">أول قطار بكرة · آخر قطار النهارده كان ${fmt(list.at(-1).depart)}</div></div></div>`;
     } else {
       const n = list[nextIdx], diff = mins(n.depart) - now, after = list[nextIdx + 1];
       $('#next').innerHTML = `<div class="next">
         <div><div class="label">القطار الجاي بيتحرك</div><div class="big">${fmt(n.depart).replace(/ (ص|م)$/, ' <small>$1</small>')}</div></div>
-        <div><div class="count ${diff <= 10 ? 'soon' : ''}">${inText(diff)}</div>
+        <div class="next-side"><div class="count ${diff <= 10 ? 'soon' : ''}">${inText(diff)}</div>
           <div class="meta">بيوصل المحطة ${fmt(n.arrive)}${n.depart !== n.arrive ? ` · بيقف ${mins(n.depart) - mins(n.arrive)} د` : ''}</div>
-          ${after ? `<div class="meta">اللي بعده ${fmt(after.depart)} (بعد ${mins(after.depart) - mins(n.depart)} دقيقة منه)</div>` : '<div class="meta">ده آخر قطار النهارده</div>'}</div></div>`;
+          ${after ? `<div class="meta">اللي بعده ${fmt(after.depart)} (بعده بـ ${mins(after.depart) - mins(n.depart)} دقيقة)</div>` : '<div class="meta">ده آخر قطار النهارده</div>'}</div></div>`;
     }
     $('#times').innerHTML = `<li class="hdr"><span>وصول</span><span>تحرك</span><span>ملاحظة</span><span></span></li>` +
       list.map((t, i) => `<li class="${i === nextIdx ? 'is-next' : mins(t.depart) < now ? 'past' : ''}">
@@ -193,61 +264,31 @@ async function home() {
     const key = `${from}-${to}`, row = $('#times .is-next');
     if (row && scrolledFor !== key) { scrolledFor = key; const ul = $('#times'); ul.scrollTop = row.offsetTop - ul.offsetTop - 40; }
   };
-  fromSel.onchange = () => { from = +fromSel.value; if (to === from) to = state.stations.find(s => s.id !== from)?.id; draw(); scrollToNext(); };
+  const pick = id => { from = id; if (to === from) to = state.stations.find(s => s.id !== from)?.id; draw(); scrollToNext(); };
+  fromSel.onchange = () => pick(+fromSel.value);
   toSel.onchange = () => { to = +toSel.value; draw(); scrollToNext(); };
   $('#swap').onclick = () => { [from, to] = [to, from]; draw(); scrollToNext(); };
   draw(); scrollToNext();
   if (shuttle) $('#shuttleBox').innerHTML = shuttlePanels(shuttle, false);
-  clearInterval(tick); tick = setInterval(() => {
-    if (!document.body.contains(fromSel)) return clearInterval(tick);
-    draw(); if (shuttle) $('#shuttleBox').innerHTML = shuttlePanels(shuttle, false);
-  }, 30e3);
-}
 
-// ---------- SHUTTLE ----------
-function shuttlePanels(rows, editable) {
-  const now = mins(nowHM());
-  const col = (dir, title) => {
-    const list = rows.filter(r => r.direction === dir);
-    const nextId = list.find(r => mins(r.time) >= now)?.id;
-    return `<div class="panel"><h2>${title}</h2><div class="chips">${list.map(r =>
-      `<span class="chip ${r.id === nextId ? 'is-next' : mins(r.time) < now ? 'past' : ''}">${fmt(r.time)}${editable ? `<button data-del="${r.id}" title="حذف">✕</button>` : ''}</span>`
-    ).join('') || '<span class="note">مفيش مواعيد</span>'}</div>
-    ${!editable && nextId ? `<p class="note" style="margin:10px 0 0">الجاي: ${fmt(list.find(r => r.id === nextId).time)} — ${inText(mins(list.find(r => r.id === nextId).time) - now)}</p>` : ''}</div>`;
+  // map interaction
+  const showStn = id => {
+    const s = state.stations.find(x => x.id === id), c = counts[id] || 0;
+    $('#stnInfo').innerHTML = `<span class="eyebrow">محطة</span><h3>${esc(s.name)}</h3>
+      <p class="stn-count ${c ? 'has' : ''}">${c ? `${c} معاد متسجل` : 'لسه مفيش أي مواعيد'}</p>
+      <div class="stn-actions">${c ? `<button class="btn primary" data-pick="${id}">افتح مواعيدها</button>` : ''}
+      <button class="btn ghost" data-go="send-sec">عندك معاد منها؟</button></div>`;
+    $('#stnInfo [data-pick]')?.addEventListener('click', () => { pick(id); goTo('board-sec'); });
   };
-  return `<div class="grid2">${col('to_uni', '🚌 من محطة المعرفة للجامعة')}${col('from_uni', '🚌 من الجامعة لمحطة المعرفة')}</div>`;
-}
+  view.querySelectorAll('.stn').forEach(g => {
+    const id = +g.dataset.id;
+    g.addEventListener('mouseenter', () => showStn(id));
+    g.addEventListener('click', () => { showStn(id); if (counts[id]) { pick(id); goTo('board-sec'); } });
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); g.dispatchEvent(new Event('click')); } });
+  });
 
-async function shuttlePage() {
-  if (!canShuttle()) return denied();
-  const rows = await api('/shuttle');
-  view.innerHTML = `<h1>شاتل الجامعة</h1><p class="sub">باص الجامعة من وإلى محطة مدينة المعرفة.</p>${shuttlePanels(rows, false)}`;
-}
-
-// ---------- SUBMIT ----------
-async function submit() {
-  if (!state.user) return (location.hash = '#/login');
-  const saved = JSON.parse(localStorage.getItem('route') || '{}');
-  const from = saved.from ?? state.stations[0]?.id;
-  const to = saved.to ?? state.stations[1]?.id;
-  view.innerHTML = `
-    <h1>${isAdmin() ? 'إضافة معاد رسمي' : 'سجّل معاد قطار'}</h1>
-    <p class="sub">${isAdmin() ? 'المعاد هيتضاف على طول للجدول.' : 'وانت في المحطة سجّل القطار وصل امتى واتحرك امتى. الأدمن هيراجعه ويضيفه للجدول.'}</p>
-    <form class="panel" id="f" style="max-width:560px">
-      <div class="grid2">
-        <div class="field"><label>المحطة اللي ركبت منها</label><select name="station_id">${stationOptions(from)}</select></div>
-        <div class="field"><label>الاتجاه (رايح ناحية)</label><select name="toward_id">${stationOptions(to)}</select></div>
-      </div>
-      <div class="grid2">
-        <div class="field"><label>وصل المحطة الساعة</label><div class="row"><input type="time" name="arrive" required><button type="button" class="btn now" data-now="arrive">دلوقتي</button></div></div>
-        <div class="field"><label>اتحرك الساعة</label><div class="row"><input type="time" name="depart" required><button type="button" class="btn now" data-now="depart">دلوقتي</button></div></div>
-      </div>
-      ${isAdmin() ? '' : `<div class="field"><label>التاريخ</label><input type="date" name="ride_date" value="${today()}"></div>`}
-      <div class="field"><label>ملاحظة (اختياري)</label><input name="note" maxlength="200" placeholder="مثلاً: أيام الجمعة بس، أو اتأخر شوية"></div>
-      <div class="err" id="err"></div>
-      <button class="btn primary">${isAdmin() ? 'أضف للجدول' : 'ابعت للمراجعة'}</button>
-    </form>`;
-  const f = $('#f');
+  // send form
+  const f = $('#sendForm');
   f.querySelectorAll('[data-now]').forEach(b => b.onclick = () => {
     f[b.dataset.now].value = nowHM();
     if (b.dataset.now === 'arrive' && !f.depart.value) f.depart.value = nowHM();
@@ -258,12 +299,45 @@ async function submit() {
     const body = Object.fromEntries(new FormData(f));
     try {
       await api(isAdmin() ? '/trips' : '/requests', { body });
-      localStorage.setItem('route', JSON.stringify({ from: +body.station_id, to: +body.toward_id }));
-      toast(isAdmin() ? 'اتضاف للجدول ✓' : 'اتبعت للمراجعة ✓ شكراً!');
-      f.arrive.value = f.depart.value = ''; f.note.value = '';
+      toast(isAdmin() ? 'اتضاف للجدول ✓' : 'وصلنا المعاد ✓ هنراجعه ونضيفه. شكراً!');
+      f.arrive.value = f.depart.value = ''; f.note.value = ''; $('#err').textContent = '';
     } catch (err) { $('#err').textContent = err.message; }
   };
+
+  // reveal sections as they scroll in
+  const io = new IntersectionObserver(es => es.forEach(en => en.isIntersecting && en.target.classList.add('in')), { threshold: .12 });
+  view.querySelectorAll('.sec').forEach(s => io.observe(s));
+
+  clearInterval(tick); tick = setInterval(() => {
+    if (!document.body.contains(fromSel)) return clearInterval(tick);
+    draw(); if (shuttle) $('#shuttleBox').innerHTML = shuttlePanels(shuttle, false);
+  }, 30e3);
+
+  if (pendingScroll) { const id = pendingScroll; pendingScroll = null; introCtl.skip(); setTimeout(() => goTo(id), 50); }
 }
+
+// ---------- SHUTTLE ----------
+function shuttlePanels(rows, editable) {
+  const now = mins(nowHM());
+  const col = (dir, title) => {
+    const list = rows.filter(r => r.direction === dir);
+    const nextId = list.find(r => mins(r.time) >= now)?.id;
+    return `<div class="card"><h3>${title}</h3><div class="chips">${list.map(r =>
+      `<span class="chip ${r.id === nextId ? 'is-next' : mins(r.time) < now ? 'past' : ''}">${fmt(r.time)}${editable ? `<button data-del="${r.id}" title="حذف">✕</button>` : ''}</span>`
+    ).join('') || '<span class="note">مفيش مواعيد</span>'}</div>
+    ${!editable && nextId ? `<p class="note" style="margin:10px 0 0">الجاي: ${fmt(list.find(r => r.id === nextId).time)} — ${inText(mins(list.find(r => r.id === nextId).time) - now)}</p>` : ''}</div>`;
+  };
+  return `<div class="grid2 shuttle">${col('to_uni', 'شاتل الجامعة · من محطة المعرفة للجامعة')}${col('from_uni', 'شاتل الجامعة · من الجامعة لمحطة المعرفة')}</div>`;
+}
+
+async function shuttlePage() {
+  if (!canShuttle()) return denied();
+  const rows = await api('/shuttle');
+  view.innerHTML = `<h1>شاتل الجامعة</h1><p class="sub">باص الجامعة من وإلى محطة مدينة المعرفة.</p>${shuttlePanels(rows, false)}`;
+}
+
+// The old submit page now lives on the home page.
+function submit() { goTo('send-sec'); }
 
 // ---------- MY REQUESTS ----------
 const statusText = { pending: 'مستني مراجعة', approved: 'اتقبل', rejected: 'اترفض' };
@@ -275,7 +349,7 @@ async function mine() {
     ${rows.map(r => `<tr><td>${esc(stationName(r.station_id))}</td><td>${esc(stationName(r.toward_id))}</td>
       <td class="t">${fmt(r.arrive)}</td><td class="t">${fmt(r.depart)}</td><td class="note">${esc(r.ride_date)}</td>
       <td><span class="pill ${r.status}">${statusText[r.status]}</span>${r.admin_note ? `<div class="note">${esc(r.admin_note)}</div>` : ''}</td></tr>`).join('')}
-    </table>` : '<div class="empty">لسه مبعتش أي معاد. <a href="#/submit">سجّل معاد</a></div>'}</div>`;
+    </table>` : '<div class="empty">لسه مبعتش أي معاد. <a href="#/" data-go="send-sec">ابعت معاد</a></div>'}</div>`;
 }
 
 // ---------- ADMIN ----------
@@ -295,7 +369,7 @@ async function adminRequests(el, status = 'pending') {
   el.innerHTML = `<div class="tabs">${['pending', 'approved', 'rejected'].map(s => `<button data-st="${s}" class="${s === status ? 'active' : ''}">${statusText[s]}</button>`).join('')}</div>
     <div class="panel scroll">${rows.length ? `<table class="list"><tr><th>من</th><th>المحطة ← ناحية</th><th>وصول</th><th>تحرك</th><th>ملاحظة</th><th></th></tr>
     ${rows.map(r => `<tr data-id="${r.id}">
-      <td>${esc(r.user_name)}<div class="note">@${esc(r.username)} · ${esc(r.ride_date)}</div></td>
+      <td>${esc(r.user_name)}<div class="note">${r.username ? '@' + esc(r.username) : 'زائر'} · ${esc(r.ride_date)}</div></td>
       <td>${esc(stationName(r.station_id))} ← ${esc(stationName(r.toward_id))}</td>
       ${status === 'pending'
         ? `<td><input type="time" name="arrive" value="${r.arrive}"></td><td><input type="time" name="depart" value="${r.depart}"></td>`
@@ -325,7 +399,7 @@ async function adminTrips(el) {
   const trips = await api('/trips');
   const groups = {};
   trips.forEach(t => (groups[`${t.station_id}-${t.toward_id}`] ??= []).push(t));
-  el.innerHTML = `<p class="note">تقدر تعدل الأوقات مباشرة وتدوس حفظ. لإضافة معاد جديد روح <a href="#/submit">إضافة معاد</a>.</p>` +
+  el.innerHTML = `<p class="note">تقدر تعدل الأوقات مباشرة وتدوس حفظ. لإضافة معاد جديد روح <a href="#/" data-go="send-sec">إضافة معاد</a>.</p>` +
     (Object.keys(groups).length ? Object.values(groups).map(list => `<div class="panel scroll"><h2>${esc(stationName(list[0].station_id))} ← ناحية ${esc(stationName(list[0].toward_id))} <span class="pill">${list.length}</span></h2>
       <table class="list"><tr><th>وصول</th><th>تحرك</th><th>ملاحظة</th><th></th></tr>
       ${list.map(t => `<tr data-id="${t.id}" data-st="${t.station_id}" data-to="${t.toward_id}">
@@ -437,6 +511,11 @@ const routes = { '#/': home, '#/login': () => authPage('login'), '#/register': (
   '#/submit': submit, '#/mine': mine, '#/admin': adminPage, '#/shuttle': shuttlePage };
 async function route() {
   renderNav();
+  const page = isHome() ? 'home' : 'page';
+  if (page === 'page') introCtl?.stop();
+  view.className = page;
+  $('#hdr').classList.toggle('solid', page === 'page' || scrollY > 40);
+  if (page === 'page') scrollTo(0, 0);
   try { await (routes[location.hash] || home)(); }
   catch (e) { view.innerHTML = `<div class="panel empty">${esc(e.message)}</div>`; }
 }
