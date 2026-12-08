@@ -1,0 +1,9 @@
+services:
+  lrt:
+    build: .
+    restart: unless-stopped
+    # Only reachable from the server itself; nginx exposes it on the subdomain.
+    ports:
+      - "127.0.0.1:${PORT:-3100}:3100"
+    volumes:
+      - ./data:/data

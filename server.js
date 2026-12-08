@@ -4,11 +4,24 @@ import crypto from 'node:crypto';
 import db from './db.js';
 
 const app = express();
-const PORT = process.env.PORT || 3100;
+const PORT = +process.env.PORT || 3100;
+const HOST = process.env.HOST || '127.0.0.1';
 const SESSION_DAYS = 30;
 const isProd = process.env.NODE_ENV === 'production';
 
 app.disable('x-powered-by');
+// Behind nginx on a subdomain: trust the first proxy so req.ip / HTTPS detection are right.
+if (process.env.TRUST_PROXY !== '0') app.set('trust proxy', 'loopback, linklocal, uniquelocal');
+app.use((_req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'same-origin',
+    'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  });
+  next();
+});
+app.get('/healthz', (_req, res) => res.json({ ok: true }));
 app.use(express.json({ limit: '20kb' }));
 app.use(express.static(fileURLToPath(new URL('./public', import.meta.url))));
 
@@ -234,4 +247,6 @@ app.delete('/api/shuttle/:id', admin, (req, res) => {
 // Clean expired sessions hourly.
 setInterval(() => db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now()), 36e5).unref();
 
-app.listen(PORT, () => console.log(`LRT schedule running on http://localhost:${PORT}`));
+const server = app.listen(PORT, HOST, () => console.log(`LRT schedule running on http://${HOST}:${PORT}`));
+// Clean shutdown so SQLite closes properly on deploys/restarts.
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => server.close(() => { db.close(); process.exit(0); }));

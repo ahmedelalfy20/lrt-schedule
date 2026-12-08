@@ -74,6 +74,25 @@ const stationOptions = (selected, except, counts) => LINES.map(([label, lo, hi])
   return opts && `<optgroup label="${label}">${opts}</optgroup>`;
 }).join('');
 
+// Extra info from official LRT posters, keyed by "from|toward" station names.
+const ROUTE_INFO = {
+  'عدلي منصور|مدينة الفنون والثقافة': {
+    title: 'زمن التقاطر (الفاصل بين القطارات)',
+    headways: [
+      ['6:00 ص – 10:24 ص', 'كل 8 دقايق', 'فترة الذروة، مع بعض الفواصل 14–20 دقيقة'],
+      ['11:00 ص – 2:00 م', 'كل 20 دقيقة', 'فترة الظهيرة'],
+      ['2:20 م – 4:44 م', 'كل 8 دقايق', 'فترة ما بعد الظهر'],
+      ['5:00 م – 8:20 م', 'كل 20 دقيقة', 'الفترة المسائية'],
+      ['8:45 م – 11:15 م', 'كل 25–30 دقيقة', 'متأخر بالليل'],
+    ],
+    notes: [
+      'دي مواعيد القيام من محطة عدلي منصور (أول الخط) في اتجاه الفنون والثقافة.',
+      'أول قطار 6:00 ص وآخر قطار 11:15 م.',
+      'المواعيد ممكن تتغير حسب ظروف التشغيل، تابع الإعلانات الرسمية.',
+    ],
+  },
+};
+
 // ---------- HOME: departure board ----------
 let tick;
 async function home() {
@@ -97,6 +116,7 @@ async function home() {
       <div id="next"></div>
       <ul class="times" id="times"></ul>
     </div>
+    <div id="routeInfo"></div>
     <div id="shuttleBox"></div>
     <div class="panel"><h2>كل المحطات</h2><div id="allStations"></div></div>
     ${state.user ? '' : `<div class="panel"><b>بتركب LRT كل يوم؟</b> <span class="note">اعمل حساب وابعت المواعيد اللي بتشوفها، ولما تتراجع هتظهر للكل.</span>
@@ -121,6 +141,10 @@ async function home() {
     toSel.innerHTML = stationOptions(to, from, toCounts);
     localStorage.setItem('route', JSON.stringify({ from, to }));
     $('#routeTitle').textContent = `${stationName(from)} ← ناحية ${stationName(to)}`;
+    const info = ROUTE_INFO[`${stationName(from)}|${stationName(to)}`];
+    $('#routeInfo').innerHTML = info ? `<div class="panel"><h2>⏱ ${info.title}</h2>
+      <table class="list">${info.headways.map(([when, every, desc]) => `<tr><td class="t">${when}</td><td><b style="color:var(--amber)">${every}</b></td><td class="note">${desc}</td></tr>`).join('')}</table>
+      <ul class="note" style="margin:12px 0 0;padding-inline-start:18px">${info.notes.map(n => `<li>${n}</li>`).join('')}</ul></div>` : '';
     const list = trips.filter(t => t.station_id === from && t.toward_id === to).sort((a, b) => a.depart.localeCompare(b.depart));
     const now = mins(nowHM());
     const nextIdx = list.findIndex(t => mins(t.depart) >= now);
@@ -140,7 +164,7 @@ async function home() {
         <div><div class="label">القطار الجاي بيتحرك</div><div class="big">${fmt(n.depart)}</div></div>
         <div><div class="count ${diff <= 10 ? 'soon' : ''}">${inText(diff)}</div>
           <div class="meta">بيوصل المحطة ${fmt(n.arrive)}${n.depart !== n.arrive ? ` · بيقف ${mins(n.depart) - mins(n.arrive)} د` : ''}</div>
-          ${after ? `<div class="meta">اللي بعده ${fmt(after.depart)}</div>` : ''}</div></div>`;
+          ${after ? `<div class="meta">اللي بعده ${fmt(after.depart)} (بعد ${mins(after.depart) - mins(n.depart)} دقيقة منه)</div>` : '<div class="meta">ده آخر قطار النهارده</div>'}</div></div>`;
     }
     $('#times').innerHTML = `<li class="hdr"><span>وصول</span><span>تحرك</span><span>ملاحظة</span><span></span></li>` +
       list.map((t, i) => `<li class="${i === nextIdx ? 'is-next' : mins(t.depart) < now ? 'past' : ''}">

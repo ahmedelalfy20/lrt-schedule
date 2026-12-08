@@ -71,6 +71,21 @@ if (db.prepare('PRAGMA user_version').get().user_version < 1) {
   STATIONS.forEach(s => up.run(...s));
   db.exec('PRAGMA user_version = 1');
 }
+// Migration 2: official departures from Adly Mansour toward Arts & Culture City (LRT poster).
+if (db.prepare('PRAGMA user_version').get().user_version < 2) {
+  const id = name => db.prepare('SELECT id FROM stations WHERE name = ?').get(name)?.id;
+  const from = id('عدلي منصور'), to = id('مدينة الفنون والثقافة');
+  if (from && to) {
+    const ins = db.prepare('INSERT OR IGNORE INTO trips (station_id, toward_id, arrive, depart, note) VALUES (?, ?, ?, ?, ?)');
+    `06:00 06:20 06:34 06:42 06:50 06:58 07:06 07:14 07:22 07:30 07:36 07:44 07:52 08:00 08:08 08:16 08:24 08:32 08:40 08:48 08:56
+     09:04 09:12 09:20 09:28 09:36 09:44 09:52 10:00 10:08 10:16 10:24 10:40
+     11:00 11:20 11:40 12:00 12:20 12:40 13:00 13:20 13:40 14:00
+     14:20 14:28 14:36 14:44 14:52 15:00 15:08 15:16 15:24 15:32 15:40 15:48 15:56 16:04 16:12 16:20 16:28 16:36 16:44
+     17:00 17:20 17:40 18:00 18:20 18:40 19:00 19:20 19:40 20:00 20:20 20:45 21:15 21:45 22:15 23:15`
+      .split(/\s+/).forEach(t => ins.run(from, to, t, t, 'قيام من أول الخط'));
+  }
+  db.exec('PRAGMA user_version = 2');
+}
 if (db.prepare('SELECT COUNT(*) c FROM shuttle').get().c === 0) {
   const ins = db.prepare('INSERT INTO shuttle (direction, time) VALUES (?, ?)');
   // From the university's shuttle sheet (afternoon times converted to 24h).

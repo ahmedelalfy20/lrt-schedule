@@ -1,0 +1,21 @@
+# Alternative to Docker: /etc/systemd/system/lrt.service
+# systemctl daemon-reload && systemctl enable --now lrt
+[Unit]
+Description=LRT schedule site
+After=network.target
+
+[Service]
+Type=simple
+User=lrt
+WorkingDirectory=/opt/lrt-schedule
+EnvironmentFile=/opt/lrt-schedule/.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+StateDirectory=lrt
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/lrt
+
+[Install]
+WantedBy=multi-user.target
