@@ -149,3 +149,12 @@ input[type=time] { font-family: var(--mono); direction: ltr; text-align: right; 
   .times li { grid-template-columns: 72px 72px 1fr; }
   .times li .pill { display: none; }
 }
+
+/* ---------- all stations ---------- */
+.line-group { margin-bottom: 14px; }
+.line-group .note { margin-bottom: 6px; }
+.stations { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.st { text-align: right; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.st:hover { border-color: var(--amber); }
+.st span { font-size: 12px; color: var(--amber); }
+.st.none span { color: var(--muted); }

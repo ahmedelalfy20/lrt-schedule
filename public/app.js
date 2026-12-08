@@ -64,9 +64,15 @@ function renderNav() {
   });
 }
 
-const stationOptions = (selected, except) => state.stations
-  .filter(s => s.id !== except)
-  .map(s => `<option value="${s.id}" ${s.id === selected ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+// Station sort number tells the line (see db.js).
+const LINES = [['الخط الرئيسي (عدلي منصور ← بدر)', 0, 100], ['فرع العاشر من رمضان', 100, 200], ['فرع العاصمة الإدارية', 200, Infinity]];
+const lineOf = s => LINES.find(([, lo, hi]) => s.sort >= lo && s.sort < hi);
+// counts: optional {stationId: number of times}; stations with 0 get a "no times yet" label.
+const stationOptions = (selected, except, counts) => LINES.map(([label, lo, hi]) => {
+  const opts = state.stations.filter(s => s.id !== except && s.sort >= lo && s.sort < hi)
+    .map(s => `<option value="${s.id}" ${s.id === selected ? 'selected' : ''}>${esc(s.name)}${counts && !counts[s.id] ? ' — لسه مفيش مواعيد' : ''}</option>`).join('');
+  return opts && `<optgroup label="${label}">${opts}</optgroup>`;
+}).join('');
 
 // ---------- HOME: departure board ----------
 let tick;
@@ -92,13 +98,27 @@ async function home() {
       <ul class="times" id="times"></ul>
     </div>
     <div id="shuttleBox"></div>
+    <div class="panel"><h2>كل المحطات</h2><div id="allStations"></div></div>
     ${state.user ? '' : `<div class="panel"><b>بتركب LRT كل يوم؟</b> <span class="note">اعمل حساب وابعت المواعيد اللي بتشوفها، ولما تتراجع هتظهر للكل.</span>
       <div style="margin-top:10px"><a class="btn primary" href="#/register" style="display:inline-flex;align-items:center;text-decoration:none">اعمل حساب</a></div></div>`}`;
 
   const fromSel = $('#from'), toSel = $('#to');
+  const counts = {}, pairCounts = {};
+  trips.forEach(t => { counts[t.station_id] = (counts[t.station_id] || 0) + 1; pairCounts[`${t.station_id}-${t.toward_id}`] = (pairCounts[`${t.station_id}-${t.toward_id}`] || 0) + 1; });
+  const toCounts = Object.fromEntries(state.stations.map(s => [s.id, pairCounts[`${from}-${s.id}`] || 0]));
+  $('#allStations').innerHTML = LINES.map(([label, lo, hi]) => {
+    const list = state.stations.filter(s => s.sort >= lo && s.sort < hi);
+    return list.length ? `<div class="line-group"><div class="note">${label}</div><div class="stations">${list.map(s =>
+      `<button class="st ${counts[s.id] ? '' : 'none'}" data-st="${s.id}"><b>${esc(s.name)}</b><span>${counts[s.id] ? `${counts[s.id]} معاد` : 'لسه مفيش أي مواعيد'}</span></button>`).join('')}</div></div>` : '';
+  }).join('');
+  $('#allStations').querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
+    from = +b.dataset.st; if (to === from) to = state.stations.find(s => s.id !== from)?.id;
+    draw(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   function draw() {
-    fromSel.innerHTML = stationOptions(from);
-    toSel.innerHTML = stationOptions(to, from);
+    Object.assign(toCounts, Object.fromEntries(state.stations.map(s => [s.id, pairCounts[`${from}-${s.id}`] || 0])));
+    fromSel.innerHTML = stationOptions(from, undefined, counts);
+    toSel.innerHTML = stationOptions(to, from, toCounts);
     localStorage.setItem('route', JSON.stringify({ from, to }));
     $('#routeTitle').textContent = `${stationName(from)} ← ناحية ${stationName(to)}`;
     const list = trips.filter(t => t.station_id === from && t.toward_id === to).sort((a, b) => a.depart.localeCompare(b.depart));
@@ -107,7 +127,7 @@ async function home() {
     $('#clock').textContent = fmt(nowHM());
 
     if (!list.length) {
-      $('#next').innerHTML = `<div class="empty">لسه مفيش مواعيد متسجلة للاتجاه ده.${state.user ? ' <a href="#/submit">سجّل أول معاد</a>' : ''}</div>`;
+      $('#next').innerHTML = `<div class="empty">${counts[from] ? 'لسه مفيش مواعيد متسجلة للاتجاه ده من المحطة دي.' : `لسه مفيش أي مواعيد لمحطة ${esc(stationName(from))}.`}${state.user ? ' <a href="#/submit">سجّل أول معاد</a>' : ''}</div>`;
       $('#times').innerHTML = ''; return;
     }
     if (nextIdx === -1) {

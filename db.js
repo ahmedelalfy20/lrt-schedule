@@ -57,10 +57,19 @@ CREATE TABLE IF NOT EXISTS shuttle (
 );
 `);
 
-// Seed once, on an empty database.
-if (db.prepare('SELECT COUNT(*) c FROM stations').get().c === 0) {
-  const ins = db.prepare('INSERT INTO stations (name, sort) VALUES (?, ?)');
-  [['حدائق العاصمة', 10], ['بدر', 20], ['مدينة المعرفة', 30]].forEach(s => ins.run(...s));
+// All LRT (Capital Train) stations, in line order. The sort number also says the line:
+// under 100 = main line (Adly Mansour → Badr), 100s = 10th of Ramadan branch, 200s = New Capital branch.
+const STATIONS = [
+  ['عدلي منصور', 10], ['العبور', 20], ['المستقبل', 30], ['الشروق', 40], ['هليوبوليس الجديدة', 50], ['بدر', 60],
+  ['المنطقة الصناعية', 110], ['مدينة المعرفة', 120], ['غرب العاشر', 130], ['العاشر من رمضان', 140], ['مركز المدينة', 150],
+  ['الروبيكي', 210], ['حدائق العاصمة', 220], ['مطار العاصمة', 230], ['مدينة الفنون والثقافة', 240],
+  ['كاتدرائية الميلاد', 250], ['القيادة الإستراتيجية', 260], ['المدينة الرياضية الدولية', 270], ['العاصمة المركزية', 280],
+];
+// Migration 1: add the full station list (keeps existing stations and their times).
+if (db.prepare('PRAGMA user_version').get().user_version < 1) {
+  const up = db.prepare('INSERT INTO stations (name, sort) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET sort = excluded.sort');
+  STATIONS.forEach(s => up.run(...s));
+  db.exec('PRAGMA user_version = 1');
 }
 if (db.prepare('SELECT COUNT(*) c FROM shuttle').get().c === 0) {
   const ins = db.prepare('INSERT INTO shuttle (direction, time) VALUES (?, ?)');
