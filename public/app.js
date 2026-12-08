@@ -111,7 +111,7 @@ async function home() {
       <button class="swap" id="swap" title="اعكس الاتجاه">⇄</button>
       <div><label>رايح ناحية</label><select id="to"></select></div>
     </div>
-    <div class="board">
+    <div class="board blueprint">
       <div class="board-head"><span id="routeTitle"></span><span class="clock" id="clock"></span></div>
       <div id="next"></div>
       <ul class="times" id="times"></ul>
@@ -133,7 +133,7 @@ async function home() {
   }).join('');
   $('#allStations').querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
     from = +b.dataset.st; if (to === from) to = state.stations.find(s => s.id !== from)?.id;
-    draw(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    draw(); scrollToNext(); window.scrollTo({ top: 0, behavior: 'smooth' });
   });
   function draw() {
     Object.assign(toCounts, Object.fromEntries(state.stations.map(s => [s.id, pairCounts[`${from}-${s.id}`] || 0])));
@@ -161,7 +161,7 @@ async function home() {
     } else {
       const n = list[nextIdx], diff = mins(n.depart) - now, after = list[nextIdx + 1];
       $('#next').innerHTML = `<div class="next">
-        <div><div class="label">القطار الجاي بيتحرك</div><div class="big">${fmt(n.depart)}</div></div>
+        <div><div class="label">القطار الجاي بيتحرك</div><div class="big">${fmt(n.depart).replace(/ (ص|م)$/, ' <small>$1</small>')}</div></div>
         <div><div class="count ${diff <= 10 ? 'soon' : ''}">${inText(diff)}</div>
           <div class="meta">بيوصل المحطة ${fmt(n.arrive)}${n.depart !== n.arrive ? ` · بيقف ${mins(n.depart) - mins(n.arrive)} د` : ''}</div>
           ${after ? `<div class="meta">اللي بعده ${fmt(after.depart)} (بعد ${mins(after.depart) - mins(n.depart)} دقيقة منه)</div>` : '<div class="meta">ده آخر قطار النهارده</div>'}</div></div>`;
@@ -172,10 +172,15 @@ async function home() {
         <span class="note">${esc(t.note)}</span>
         <span class="pill">${i === nextIdx ? 'الجاي' : mins(t.depart) < now ? 'فات' : ''}</span></li>`).join('');
   }
-  fromSel.onchange = () => { from = +fromSel.value; if (to === from) to = state.stations.find(s => s.id !== from)?.id; draw(); };
-  toSel.onchange = () => { to = +toSel.value; draw(); };
-  $('#swap').onclick = () => { [from, to] = [to, from]; draw(); };
-  draw();
+  let scrolledFor = '';
+  const scrollToNext = () => {
+    const key = `${from}-${to}`, row = $('#times .is-next');
+    if (row && scrolledFor !== key) { scrolledFor = key; const ul = $('#times'); ul.scrollTop = row.offsetTop - ul.offsetTop - 40; }
+  };
+  fromSel.onchange = () => { from = +fromSel.value; if (to === from) to = state.stations.find(s => s.id !== from)?.id; draw(); scrollToNext(); };
+  toSel.onchange = () => { to = +toSel.value; draw(); scrollToNext(); };
+  $('#swap').onclick = () => { [from, to] = [to, from]; draw(); scrollToNext(); };
+  draw(); scrollToNext();
   if (shuttle) $('#shuttleBox').innerHTML = shuttlePanels(shuttle, false);
   clearInterval(tick); tick = setInterval(() => {
     if (!document.body.contains(fromSel)) return clearInterval(tick);
