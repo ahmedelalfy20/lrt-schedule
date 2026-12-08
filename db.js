@@ -1,0 +1,72 @@
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+
+const db = new DatabaseSync(process.env.DB_PATH || fileURLToPath(new URL('./data.db', import.meta.url)));
+db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('super_admin','user')),
+  shuttle_access INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS stations (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS trips (
+  id INTEGER PRIMARY KEY,
+  station_id INTEGER NOT NULL REFERENCES stations(id) ON DELETE CASCADE,
+  toward_id INTEGER NOT NULL REFERENCES stations(id) ON DELETE CASCADE,
+  arrive TEXT NOT NULL,
+  depart TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (station_id, toward_id, depart)
+);
+CREATE TABLE IF NOT EXISTS requests (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  station_id INTEGER NOT NULL REFERENCES stations(id) ON DELETE CASCADE,
+  toward_id INTEGER NOT NULL REFERENCES stations(id) ON DELETE CASCADE,
+  arrive TEXT NOT NULL,
+  depart TEXT NOT NULL,
+  ride_date TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  admin_note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  reviewed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS shuttle (
+  id INTEGER PRIMARY KEY,
+  direction TEXT NOT NULL CHECK (direction IN ('to_uni','from_uni')),
+  time TEXT NOT NULL,
+  UNIQUE (direction, time)
+);
+`);
+
+// Seed once, on an empty database.
+if (db.prepare('SELECT COUNT(*) c FROM stations').get().c === 0) {
+  const ins = db.prepare('INSERT INTO stations (name, sort) VALUES (?, ?)');
+  [['حدائق العاصمة', 10], ['بدر', 20], ['مدينة المعرفة', 30]].forEach(s => ins.run(...s));
+}
+if (db.prepare('SELECT COUNT(*) c FROM shuttle').get().c === 0) {
+  const ins = db.prepare('INSERT INTO shuttle (direction, time) VALUES (?, ?)');
+  // From the university's shuttle sheet (afternoon times converted to 24h).
+  ['08:30', '08:45', '09:30', '10:30', '11:30', '12:30', '13:30'].forEach(t => ins.run('to_uni', t));
+  ['11:00', '12:00', '13:00', '14:00', '15:00', '16:00'].forEach(t => ins.run('from_uni', t));
+}
+
+export default db;
