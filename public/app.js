@@ -107,6 +107,13 @@ const ROUTE_INFO = {
       'المواعيد ممكن تتغير حسب ظروف التشغيل، تابع الإعلانات الرسمية.',
     ],
   },
+  'مدينة الفنون والثقافة|عدلي منصور': { title: 'أول وآخر قطار', headways: [], notes: [
+    'أول قطار 6:00 ص وآخر قطار 11:20 م من الفنون والثقافة لعدلي منصور.',
+    'التقاطر بالليل بعد 9 م حوالي كل 20 دقيقة.', 'المصدر: الجدول الشتوي اللي أعلنته وزارة النقل (من 29 أكتوبر 2026). المواعيد اللي في النص لسه مستنية الركاب يبعتوها.'] },
+  'بدر|مدينة المعرفة': { title: 'فرع العاشر من رمضان', headways: [], notes: [
+    'أول قطار من بدر لمدينة المعرفة 6:25 ص، وآخر قطار 11:30 م.', 'المصدر: الجدول الشتوي اللي أعلنته وزارة النقل (من 29 أكتوبر 2026). المواعيد اللي في النص لسه مستنية الركاب يبعتوها.'] },
+  'مدينة المعرفة|بدر': { title: 'فرع العاشر من رمضان', headways: [], notes: [
+    'أول قطار من مدينة المعرفة لبدر 6:38 ص، وآخر قطار 11:47 م.', 'المصدر: الجدول الشتوي اللي أعلنته وزارة النقل (من 29 أكتوبر 2026). المواعيد اللي في النص لسه مستنية الركاب يبعتوها.'] },
 };
 
 // ---------- interactive line map (geometry follows the Capital Train map) ----------
@@ -230,7 +237,7 @@ async function home() {
     view.querySelectorAll('.stn').forEach(g => g.classList.toggle('sel', +g.dataset.id === from));
     const info = ROUTE_INFO[`${stationName(from)}|${stationName(to)}`];
     $('#routeInfo').innerHTML = info ? `<div class="card info"><h3>${info.title}</h3>
-      <div class="headways">${info.headways.map(([when, every, desc]) => `<div><b>${every}</b><span class="t">${when}</span><small>${desc}</small></div>`).join('')}</div>
+      <div class="headways" ${info.headways.length ? '' : 'hidden'}>${info.headways.map(([when, every, desc]) => `<div><b>${every}</b><span class="t">${when}</span><small>${desc}</small></div>`).join('')}</div>
       <ul class="note">${info.notes.map(n => `<li>${n}</li>`).join('')}</ul></div>` : '';
     const list = trips.filter(t => t.station_id === from && t.toward_id === to).sort((a, b) => a.depart.localeCompare(b.depart));
     const now = mins(nowHM());

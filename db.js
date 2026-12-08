@@ -123,4 +123,28 @@ if (db.prepare('PRAGMA user_version').get().user_version < 3) {
   `);
 }
 
+// Migration 4: first/last trains of the winter timetable (from 29 Oct 2026), as announced by the
+// Ministry of Transport / National Authority for Tunnels and reported by Khalf El-Hadath (17 Nov 2026)
+// and Youlyou (27 Nov 2026). Only times both reports give; nothing that conflicts with the station poster.
+if (db.prepare('PRAGMA user_version').get().user_version < 4) {
+  const id = name => db.prepare('SELECT id FROM stations WHERE name = ?').get(name)?.id;
+  const ins = db.prepare('INSERT OR IGNORE INTO trips (station_id, toward_id, arrive, depart, note) VALUES (?, ?, ?, ?, ?)');
+  const FIRST = 'أول قطار · الجدول الشتوي (وزارة النقل)', LAST = 'آخر قطار · الجدول الشتوي (وزارة النقل)';
+  [
+    ['مدينة الفنون والثقافة', 'عدلي منصور', '06:00', FIRST],
+    ['مدينة الفنون والثقافة', 'عدلي منصور', '23:20', LAST],
+    ['عدلي منصور', 'بدر', '23:40', LAST],
+    ['مدينة الفنون والثقافة', 'بدر', '23:40', LAST],
+    ['بدر', 'عدلي منصور', '06:01', FIRST],
+    ['بدر', 'مدينة المعرفة', '06:25', FIRST],
+    ['بدر', 'مدينة المعرفة', '23:30', LAST],
+    ['مدينة المعرفة', 'بدر', '06:38', FIRST],
+    ['مدينة المعرفة', 'بدر', '23:47', LAST],
+  ].forEach(([from, to, t, note]) => {
+    const a = id(from), b = id(to);
+    if (a && b) ins.run(a, b, t, t, note);
+  });
+  db.exec('PRAGMA user_version = 4');
+}
+
 export default db;
