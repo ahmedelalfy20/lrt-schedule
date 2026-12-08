@@ -285,27 +285,3 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--red); }
   .hero-copy > *, .sec .wrap > * { opacity: 1; transform: none; }
 }
 
-/* ---------- journey rail: the train that runs the length of the page ---------- */
-.rail { position: fixed; left: 0; right: 0; bottom: 0; height: 84px; z-index: 40; direction: ltr; overflow: hidden; pointer-events: none;
-  background: rgba(250,250,251,.88); -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
-  border-top: 1px solid var(--line); box-shadow: 0 -6px 24px rgba(20,24,30,.06); transform: translateY(100%); opacity: 0;
-  transition: transform .5s var(--ease), opacity .5s var(--ease); }
-.rail.on { transform: none; opacity: 1; }
-.rl-track { position: absolute; left: 0; right: 0; bottom: 6px; height: 5px;
-  background: linear-gradient(#7f858e, #7f858e) top / 100% 2px no-repeat,
-    repeating-linear-gradient(90deg, #b9bec6 0 3px, transparent 3px 9px) bottom / 100% 3px no-repeat; }
-.rl-stops { position: absolute; inset: 0; }
-.rl-stop { position: absolute; left: 0; bottom: 11px; height: 72px; border: 0; padding: 0; background: none; cursor: pointer; pointer-events: auto;
-  font: 600 11px var(--f-display); color: var(--ink-3); transition: color .25s; }
-.rl-stop i { position: absolute; left: -1px; bottom: 0; width: 2px; height: 16px; background: var(--line-2); transition: background .25s; }
-.rl-stop span { position: absolute; left: -1px; top: 0; transform: translateX(-50%); white-space: nowrap; direction: rtl;
-  background: rgba(255,255,255,.9); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; transition: all .25s; }
-.rl-stop.here { color: #fff; } .rl-stop.here span { background: var(--red); border-color: var(--red); } .rl-stop.here i { background: var(--red); }
-.rl-mover { position: absolute; left: 0; bottom: 9px; display: flex; align-items: flex-end; will-change: transform; z-index: 1; }
-.rl-train { display: block; filter: drop-shadow(0 3px 3px rgba(20,24,30,.18)); }
-.rl-lamp { fill: #fffbe8; }
-.rl-streaks { position: absolute; left: 100%; bottom: 16px; width: 160px; height: 28px; opacity: 0; pointer-events: none;
-  background: repeating-linear-gradient(transparent 0 4px, rgba(150,157,166,.55) 4px 5px, transparent 5px 9px);
-  -webkit-mask: linear-gradient(90deg, #000, transparent); mask: linear-gradient(90deg, #000, transparent); }
-body.has-rail .foot { padding-bottom: 84px; }
-@media (max-width: 700px) { .rail { height: 78px; } .rl-stop { height: 66px; font-size: 10px; } body.has-rail .foot { padding-bottom: 78px; } }

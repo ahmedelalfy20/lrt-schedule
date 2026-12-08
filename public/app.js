@@ -1,5 +1,4 @@
 import { introScene, playIntro } from './intro.js';
-import { mountRail } from './rail.js';
 // ---------- tiny helpers ----------
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view');
@@ -174,7 +173,7 @@ function startIntro(hero) {
 }
 
 // ---------- HOME: the showcase ----------
-let tick, introCtl, rail;
+let tick, introCtl;
 async function home() {
   const trips = await api('/trips');
   const saved = JSON.parse(localStorage.getItem('route') || '{}');
@@ -248,8 +247,6 @@ async function home() {
   introCtl?.stop();
   const hero = $('#hero');
   introCtl = startIntro(hero);
-  rail?.destroy();
-  rail = mountRail([{ id: 'board-sec', label: 'القطار الجاي' }, { id: 'map-sec', label: 'الخريطة' }, { id: 'send-sec', label: 'ابعت معاد' }]);
   $('#skip').onclick = () => introCtl.skip();
 
   const fromSel = $('#from'), toSel = $('#to');
@@ -545,7 +542,7 @@ const routes = { '#/': home, '#/login': () => authPage('login'), '#/register': (
 async function route() {
   renderNav();
   const page = isHome() ? 'home' : 'page';
-  if (page === 'page') { introCtl?.stop(); rail?.destroy(); rail = null; }
+  if (page === 'page') introCtl?.stop();
   view.className = page;
   $('#hdr').classList.toggle('solid', page === 'page' || scrollY > 40);
   if (page === 'page') scrollTo(0, 0);
